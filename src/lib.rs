@@ -525,40 +525,64 @@ impl FSRSwasm {
         .map(|item| self._memory_state(item, None))
     }
 
-    #[wasm_bindgen(js_name = nextInterval)]
-    pub fn next_interval(
+    /// Reschedule from the state returned by `memoryState`. FSRS-7 requires
+    /// [stability, difficulty, stabilityFast]. FSRS-6 also accepts [stability, difficulty].
+    /// `desired_retention` must be strictly between 0 and 1.
+    #[wasm_bindgen(js_name = nextIntervalForState)]
+    pub fn next_interval_for_state(
         &self,
-        stability: Option<f32>,
+        memory_state: &[f32],
         desired_retention: f32,
-        rating: u32,
-    ) -> f32 {
-        self.model
-            .next_interval(stability, desired_retention, rating)
+    ) -> Result<f32, JsError> {
+        Self::validate_retention(desired_retention)?;
+        let state = self.scheduling_state(memory_state)?;
+        Ok(self.model.next_interval_for_state(state, desired_retention))
     }
 
     #[wasm_bindgen(js_name = nextStates)]
     /// `days_elapsed`: elapsed days may be fractional; FSRS-6 rounds them to whole days, FSRS-7 keeps the fraction.
-    /// `stability_fast` defaults to `stability`.
+    /// Pass the same state as `nextIntervalForState`, or `undefined` for a new card.
+    /// `desired_retention` must be strictly between 0 and 1.
     pub fn next_states(
         &self,
-        stability: Option<f32>,
-        difficulty: Option<f32>,
+        memory_state: Option<Vec<f32>>,
         desired_retention: f32,
         days_elapsed: f32,
-        stability_fast: Option<f32>,
-    ) -> JsValue {
-        let current_memory_state = stability.and_then(|stability| {
-            difficulty.map(|difficulty| MemoryState {
-                stability,
-                difficulty,
-                stability_fast: stability_fast.unwrap_or(stability),
-            })
-        });
-        let next_states = self
-            .model
-            .next_states_with_elapsed_days(current_memory_state, desired_retention, days_elapsed)
-            .unwrap();
-        serde_wasm_bindgen::to_value(&next_states).unwrap()
+    ) -> Result<JsValue, JsError> {
+        Self::validate_retention(desired_retention)?;
+        let current_memory_state = memory_state
+            .as_deref()
+            .map(|state| self.scheduling_state(state))
+            .transpose()?;
+        let next_states = self.model.next_states_with_elapsed_days(
+            current_memory_state,
+            desired_retention,
+            days_elapsed,
+        )?;
+        Ok(serde_wasm_bindgen::to_value(&next_states)?)
+    }
+
+    fn validate_retention(retention: f32) -> Result<(), JsError> {
+        if retention > 0.0 && retention < 1.0 {
+            Ok(())
+        } else {
+            Err(JsError::new("desired_retention must be in (0, 1)"))
+        }
+    }
+
+    fn scheduling_state(&self, state: &[f32]) -> Result<MemoryState, JsError> {
+        if !state.iter().all(|value| value.is_finite()) {
+            return Err(JsError::new("Memory state values must be finite"));
+        }
+        match (self.version(), state.len()) {
+            (_, 3) | (ModelVersion::Fsrs6, 2) => Ok(Self::to_memory_state(state)),
+            (ModelVersion::Fsrs7, _) => Err(JsError::new(
+                "FSRS-7 requires [stability, difficulty, stabilityFast]",
+            )),
+            (ModelVersion::Fsrs6, _) => Err(JsError::new(
+                "FSRS-6 requires a memory state with 2 or 3 values",
+            )),
+        }
     }
 
     // Deserialization is done here.
@@ -592,7 +616,7 @@ impl FSRSwasm {
             .collect::<Vec<_>>()
     }
 
-    // Without `stabilityFast`, it falls back to `stability`, like upstream's `next_interval`.
+    // Legacy two-value starting states approximate stabilityFast with stability.
     fn to_memory_state(state: &[f32]) -> MemoryState {
         match *state {
             [stability, difficulty] => MemoryState {

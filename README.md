@@ -10,7 +10,18 @@ This project runs [fsrs-rs](https://github.com/open-spaced-repetition/fsrs-rs) i
 
 ## FSRS-6 and FSRS-7
 
-`new Fsrs()` uses the FSRS-7 defaults (`DEFAULT_PARAMETERS()`, 34 values). Pass 17, 19 or 21 parameters (e.g. `FSRS6_DEFAULT_PARAMETERS()`) to use FSRS-6; `fsrs.version` reports the result. `computeParameters` and `computeParametersAnki` train the current model's version unless a `ModelVersion` is passed. Memory states are `[stability, difficulty, stabilityFast]`; a 2-element starting state uses `stability` as `stabilityFast`. Elapsed days (`Float32Array`) may be fractional: FSRS-6 rounds them to whole days, FSRS-7 keeps the fraction, and the Anki functions use whole local days for FSRS-6 and fractional days between review timestamps for FSRS-7.
+`new Fsrs()` uses the FSRS-7 defaults (`DEFAULT_PARAMETERS()`, 34 values). Pass 17, 19 or 21 parameters (e.g. `FSRS6_DEFAULT_PARAMETERS()`) to use FSRS-6. `fsrs.version` reports the result. `computeParameters` and `computeParametersAnki` train the current model's version unless a `ModelVersion` is passed.
+
+`nextIntervalForState` replaces `nextInterval`. Both `nextIntervalForState` and `nextStates` take the state returned by `memoryState`. FSRS-7 requires all three values. FSRS-6 also accepts `[stability, difficulty]`.
+
+```js
+const state = fsrs.memoryState(ratings, deltaTs)
+const interval = fsrs.nextIntervalForState(state, 0.9)
+const review = fsrs.nextStates(state, 0.9, daysElapsed)
+const newCard = fsrs.nextStates(undefined, 0.9, 0)
+```
+
+When reconstructing history, a two-value starting state uses `stability` as `stabilityFast`. Elapsed days (`Float32Array`) may be fractional. FSRS-6 rounds them to whole days and FSRS-7 keeps the fraction. The Anki functions use whole local days for FSRS-6 and fractional days between review timestamps for FSRS-7.
 
 ## Building and demoing
 

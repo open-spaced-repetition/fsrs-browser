@@ -28,6 +28,13 @@ let [extendedApiPassed, setExtendedApiPassed] = createSignal<boolean | null>(
 	null,
 )
 
+function exampleState(fsrs: Fsrs) {
+	return fsrs.memoryState(
+		new Uint32Array([3, 3, 3]),
+		new Float32Array([0, 3, 6]),
+	)
+}
+
 const App: Component = () => {
 	const selectedModel = () =>
 		new Fsrs(
@@ -59,10 +66,8 @@ const App: Component = () => {
 			<button
 				onClick={async () => {
 					await init()
-					const ratings = new Uint32Array([3, 3, 3])
-					const delta_ts = new Float32Array([0, 3, 6])
 					const fsrs = selectedModel()
-					const result = fsrs.memoryState(ratings, delta_ts)
+					const result = exampleState(fsrs)
 					setMemoryState(result.toString())
 					console.log('Memory state:', result)
 					fsrs.free() // for details grep D91EEC72-FCBC-4140-8ADC-9CF2016A56C5
@@ -76,11 +81,8 @@ const App: Component = () => {
 			<button
 				onclick={async () => {
 					await init()
-					const stability = 1.5 // or undefined
-					const desired_retention = 0.9
-					const rating = 3
 					const fsrs = selectedModel()
-					const result = fsrs.nextInterval(stability, desired_retention, rating)
+					const result = fsrs.nextIntervalForState(exampleState(fsrs), 0.9)
 					console.log('Next interval:', result)
 					setNextInterval(result.toString())
 					fsrs.free() // for details grep D91EEC72-FCBC-4140-8ADC-9CF2016A56C5
@@ -192,7 +194,7 @@ async function checkExtendedApi(): Promise<boolean> {
 		memoryAfter(fsrs6, 2),
 	)
 	const nextStatesWork = (model: Fsrs) => {
-		const next = model.nextStates(10, 5, 0.9, 1.5) as {
+		const next = model.nextStates(exampleState(model), 0.9, 1.5) as {
 			good: { interval: number; memory: MemoryState }
 		}
 		return (
@@ -258,7 +260,7 @@ async function checkExtendedApi(): Promise<boolean> {
 		)
 	const parameters = train()
 	const fsrs6Parameters = train(ModelVersion.Fsrs6)
-	const nextInterval = fsrs.nextInterval(undefined, 0.9, 3)
+	const newCard = fsrs.nextStates(undefined, 0.9, 0)
 	fsrs.free()
 
 	return (
@@ -283,7 +285,7 @@ async function checkExtendedApi(): Promise<boolean> {
 		historicalBatch.length === 3 &&
 		parameters.length === 34 &&
 		fsrs6Parameters.length === 21 &&
-		Number.isFinite(nextInterval)
+		Number.isFinite(newCard.good.interval)
 	)
 }
 
