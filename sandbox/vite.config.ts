@@ -28,7 +28,7 @@ export default defineConfig(() => {
 			target: 'esnext',
 		},
 		worker: {
-			format: 'es',
+			format: 'es' as const,
 		},
 		optimizeDeps: {
 			// If you use Vite and install `fsrs-browser` from npm, you'll need the below `exclude` for reasons given here https://github.com/vitejs/vite/issues/8427
@@ -37,6 +37,9 @@ export default defineConfig(() => {
 			//     TypeError: Failed to execute 'compile' on 'WebAssembly': Incorrect response MIME type. Expected 'application/wasm'.
 			//     CompileError: WebAssembly.instantiate(): expected magic word 00 61 73 6d, found 3c 21 64 6f @+0
 			exclude: ['fsrs-browser'],
+			// Only the training worker imports these. Without this line, Vite discovers them on the
+			// first training run, re-optimizes, and reloads the page, dropping that run.
+			include: ['sql.js', 'papaparse'],
 		},
 	}
 })
