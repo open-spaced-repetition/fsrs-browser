@@ -43,7 +43,13 @@ const App: Component = () => {
 				: undefined,
 		)
 	return (
-		<div style={{ display: 'flex', 'flex-direction': 'column' }}>
+		<div
+			style={{
+				display: 'flex',
+				'flex-direction': 'column',
+				'overflow-wrap': 'anywhere',
+			}}
+		>
 			<h1>FSRS Browser Example</h1>
 			<label>
 				FSRS version{' '}
@@ -68,14 +74,14 @@ const App: Component = () => {
 					await init()
 					const fsrs = selectedModel()
 					const result = exampleState(fsrs)
-					setMemoryState(result.toString())
+					setMemoryState(result.join(', '))
 					console.log('Memory state:', result)
 					fsrs.free() // for details grep D91EEC72-FCBC-4140-8ADC-9CF2016A56C5
 				}}
 			>
 				Calculate Memory State
 			</button>
-			<div id='memoryStateResponse' style={{ height: '5em' }}>
+			<div id='memoryStateResponse' style={{ 'min-height': '5em' }}>
 				{memoryState()}
 			</div>
 			<button
@@ -123,7 +129,7 @@ const App: Component = () => {
 			<div id='progressNumbers'>
 				{itemsProcessed()}/{itemsTotal()}
 			</div>
-			<div id='parametersResult' style={{ height: '5em' }}>
+			<div id='parametersResult' style={{ 'min-height': '5em' }}>
 				{parameters()}
 			</div>
 			<button
@@ -323,7 +329,7 @@ async function trainOn(input: File | Promise<ArrayBuffer>): Promise<void> {
 			try {
 				if (run !== trainingRun) return
 				readProgress()
-				if (msg.parameters) setParameters(msg.parameters.toString())
+				if (msg.parameters) setParameters(msg.parameters.join(', '))
 			} finally {
 				t.postMessage('Release')
 			}
